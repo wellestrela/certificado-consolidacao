@@ -376,6 +376,10 @@ $('ocSt').addEventListener('click',e=>{if(e.target.id!=='ratear')return;const oc
 
 /* ===== PDF no layout do FR-SGQ-045 ===== */
 const LOGO=document.querySelector('.logo img').src;
+const FOTO_MAX=1024,FOTO_Q=.6,FOTO_BYTES=200000;
+async function encolher(o,M,q){const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=o.data});const s=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return{data:c.toDataURL('image/jpeg',q),w:c.width,h:c.height}}
+async function prepPDF(){for(const f of fotos){if(Math.max(f.w,f.h)>FOTO_MAX||f.data.length>FOTO_BYTES){try{Object.assign(f,await encolher(f,FOTO_MAX,FOTO_Q));await dbDo('readwrite',st=>st.put(f))}catch(e){}}}
+  if(ocImg&&ocImg.data.length>450000){try{ocImg=await encolher(ocImg,1600,.7)}catch(e){}}}
 function buildPDF(){
   const{jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4'});const L=8,W=194;let y=8;
   pdf.setDrawColor(0);pdf.setLineWidth(.25);pdf.setTextColor(0);
@@ -439,7 +443,7 @@ $('gerar').onclick=()=>{
   if(!window.jspdf){msg('Sem conexão','<p>O gerador de PDF não carregou. Verifique a internet e recarregue a página — os dados ficam salvos no aparelho.</p>');return}
   const c=$('cntr').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
   const go=async()=>{$('busy').classList.add('on');await new Promise(r=>setTimeout(r,60));
-    try{const blob=buildPDF().output('blob');$('busy').classList.remove('on');await entregar(blob,`Consolidacao_${c}_${$('dt').value.replace(/-/g,'')}.pdf`)}
+    try{await prepPDF();const blob=buildPDF().output('blob');$('busy').classList.remove('on');await entregar(blob,`Consolidacao_${c}_${$('dt').value.replace(/-/g,'')}.pdf`)}
     catch(e){$('busy').classList.remove('on');msg('Erro ao gerar PDF','<p>Tente novamente. Se persistir, recarregue a página — os dados ficam salvos.</p>')}};
   if(c.length===11&&!isoOk(c))msg('Dígito do container não confere',`<p>${esc(c)} não passa na verificação ISO. Confira o número na porta do container.</p>`,[['Gerar mesmo assim',go,'p'],['Cancelar',null,'']]);else go();
 };
@@ -450,12 +454,12 @@ function dbDo(mode,fn){return new Promise(r=>{if(!idb)return r(null);try{const t
 async function addFiles(list){
   for(const f of [...list]){
     if(fotos.length>=MAX_F){msg('Limite de fotos',`<p>O máximo é ${MAX_F} fotos por certificado.</p>`);break}
-    try{const im=await loadImg(f);const s=Math.min(1,1600/Math.max(im.width,im.height));const w=Math.round(im.width*s),h=Math.round(im.height*s);
+    try{const im=await loadImg(f);const s=Math.min(1,FOTO_MAX/Math.max(im.width,im.height));const w=Math.round(im.width*s),h=Math.round(im.height*s);
       const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
       const d=new Date();const ts=`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
       const fs=Math.max(18,Math.round(w/40));x.font=`700 ${fs}px Barlow, sans-serif`;const txt=`Estrela · Consolidação · ${ts}`;const tw=x.measureText(txt).width;
       x.fillStyle='rgba(0,0,0,.6)';x.fillRect(w-tw-fs*1.2,h-fs*1.9,tw+fs*1.2,fs*1.9);x.fillStyle='#ffe600';x.fillText(txt,w-tw-fs*.6,h-fs*.6);
-      const ft={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),data:c.toDataURL('image/jpeg',.72),ts,w,h};fotos.push(ft);await dbDo('readwrite',st=>st.put(ft));
+      const ft={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),data:c.toDataURL('image/jpeg',FOTO_Q),ts,w,h};fotos.push(ft);await dbDo('readwrite',st=>st.put(ft));
     }catch(e){msg('Foto não carregada','<p>Não foi possível ler essa imagem. Tente tirar de novo.</p>')}
     renderFotos();
   }
