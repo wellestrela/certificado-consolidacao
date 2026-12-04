@@ -427,26 +427,8 @@ async function entregar(blob,nome){
   if(podeComp)acts.push(['Enviar pelo WhatsApp / compartilhar',async()=>{try{await navigator.share({files:[file]})}
     catch(e){if(e&&e.name==='AbortError')return;msg('Não foi possível compartilhar',`<p>O aparelho recusou o compartilhamento (${esc(e&&e.name||'erro')}). Baixe o PDF e envie o arquivo pelo WhatsApp.</p>`,[['Baixar PDF',()=>baixar(blob,nome),'p'],['Fechar',null,'']])}},'p']);
   acts.push(['Baixar PDF',()=>baixar(blob,nome),podeComp?'':'p']);
-  acts.push(['Enviar por e-mail (estufagem)',()=>enviarEmail(blob,nome),'']);
   acts.push(['Fechar',null,'']);
-  msg('PDF pronto',`<p><strong>${esc(nome)}</strong><br>${(blob.size/1048576).toFixed(1)} MB</p>${podeComp?'':'<p style="font-size:14px;color:var(--mute)">Este navegador não compartilha arquivos direto para o WhatsApp. No celular (Chrome ou Safari, endereço wellestrela.github.io) aparece o botão de WhatsApp; aqui, baixe o PDF.</p>'}<p id="mailSt" style="font-size:14px;color:var(--mute)">Enviando cópia por e-mail…</p>`,acts);
-  enviarEmail(blob,nome);
-}
-let mailed=null,mailing=null;
-async function enviarEmail(blob,nome){
-  const st=t=>{const e=$('mailSt');if(e)e.textContent=t};
-  if(!ONLINE_WORKER){st('O envio por e-mail funciona na versão publicada (wellestrela.github.io). Aqui, baixe o PDF.');return}
-  if(mailed===blob){st('Cópia por e-mail já enviada.');return}if(mailing===blob)return;mailing=blob;
-  const v=k=>$(k).value.trim(),t=totais();
-  const fields={tipo:'ESTUFAGEM',assunto:`ESTUFAGEM - ${v('cntr').toUpperCase()} - ${v('booking')||v('ref')}`,documento:'Certificado de Consolidação FR-SGQ-045',
-    container:v('cntr').toUpperCase(),lacre:v('lacre'),tipoContainer:`${v('comp')} ${v('tipo')}`.trim(),navio:v('navio'),booking:v('booking'),referencia:v('ref'),invoice:v('invoice'),
-    porto:v('porto'),terminal:v('terminal'),dataConsolidacao:br(v('dt')),nossaOS:v('os'),pv:v('pvNum'),exportador:(itens[0]&&itens[0].exp)||'',volumes:F(t.q,0),m3:F(t.m3),pesoBrutoMercadoria:F(t.pb),tara:t.tara?F(t.tara):'',pesoBrutoTotal:F(t.tot),
-    fotos:String(fotos.length),aprovado:(document.querySelector('[name=apr]:checked')||{}).value||'',responsavel:v('resp'),observacao:v('obs')};
-  try{const pdf=await new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]||'');fr.onerror=()=>j(fr.error);fr.readAsDataURL(blob)});
-    const res=await fetch(EMAIL_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({doc:'estufagem',filename:nome,pdf,fields})});
-    const out=await res.json().catch(()=>({}));if(!res.ok||!out.ok)throw Error(out.error||('HTTP '+res.status));mailed=blob;st('Cópia enviada por e-mail (estufagem).')}
-  catch(e){st(location.hostname.endsWith('github.io')?'Não foi possível enviar o e-mail agora. Toque em “Enviar por e-mail” para tentar de novo.':'O envio por e-mail só funciona na versão publicada no GitHub Pages. Aqui, baixe o PDF.')}
-  finally{if(mailing===blob)mailing=null}
+  msg('PDF pronto',`<p><strong>${esc(nome)}</strong><br>${(blob.size/1048576).toFixed(1)} MB</p>${podeComp?'':'<p style="font-size:14px;color:var(--mute)">Este navegador não compartilha arquivos direto para o WhatsApp. No celular (Chrome ou Safari, endereço wellestrela.github.io) aparece o botão de WhatsApp; aqui, baixe o PDF.</p>'}`,acts);
 }
 $('gerar').onclick=()=>{
   const falta=[];let first=null;const need=(id,l)=>{if(!$(id).value.trim()){falta.push(l);first=first||$(id)}};
