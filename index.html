@@ -69,11 +69,22 @@ h1{font:700 clamp(24px,5vw,34px)/1.05 "Barlow Condensed",sans-serif;margin:0;fle
 .prev{margin-top:12px;display:none;max-height:220px;overflow:hidden;border-radius:8px;border:1px solid var(--line)}.prev img{width:100%;display:block}
 </style>
 <section class="ord">
-  <h2>Programação de Viagem <small>preenchimento pela SIIMP</small></h2>
+  <h2>Programação de Viagem <small>busca na SIIMP (dentro do Claude)</small></h2>
   <p>Digite o número da PV. O app busca a PV e a PC na SIIMP e preenche contêiner, lacre, tipo, tara, navio, booking, referência, porto, terminal, prazos, Nossa OS (nº da PC) e as <strong>medidas da observação da PV</strong>. Campos preenchidos ficam azuis — confira antes de gerar o PDF.</p>
   <div class="pvrow"><div><label for="pv">Nº da PV</label><input id="pv" inputmode="numeric" autocomplete="off" placeholder="ex.: 55505"></div><button type="button" class="btn p" id="pvBtn">Buscar PV</button></div>
   <input type="hidden" id="pvNum">
   <div class="ost" id="pvSt"></div>
+</section>
+
+<section class="ord">
+  <h2>Ordem de Carregamento <small>ou leia a OC</small></h2>
+  <p>Sem acesso à SIIMP? Fotografe a OC (ou abra o PDF). O app preenche contêiner, lacre, navio, booking, pesos, Nossa OS (número de controle = PC) e as <strong>medidas e a referência do campo OBS</strong>.</p>
+  <div class="addf">
+    <label class="btn p" for="ocCam">Fotografar OC</label><input id="ocCam" type="file" accept="image/*" capture="environment">
+    <label class="btn" for="ocGal">Abrir foto ou PDF</label><input id="ocGal" type="file" accept="image/*,application/pdf">
+  </div>
+  <div class="ost" id="ocSt"></div>
+  <div class="prev" id="ocPrev"></div>
 </section>
 
 <section>
@@ -222,7 +233,7 @@ function renderItens(){
   itens.forEach((_,i)=>calcRow(i));
 }
 function calcRow(i){const r=calcIt(itens[i]);const el=document.querySelector(`[data-c="${i}"]`);if(el)el.innerHTML=`<div>M³ unit.<b>${F(r.m3)}</b></div><div>Total M³<b>${F(r.tm3)}</b></div><div>P.L. total<b>${F(r.plt)}</b></div><div>P.B. total<b>${F(r.pbt)}</b></div>`}
-function upd(){const t=totais();$('pbm').textContent=F(t.pb);$('pbt').textContent=F(t.tot);$('bSub').textContent=`${F(t.q,0)} vol. · ${F(t.m3)} m³ · P.B ${F(t.tot)} kg`;const oc=N($('pbOC').value),h=$('pbH');if(!oc){h.textContent='';h.className='hint';return}const d=t.pb-oc;h.className='hint '+(Math.abs(d)<.5?'o':'e');h.textContent=Math.abs(d)<.5?`Confere com o peso da PV (${F(oc,0)} kg)`:`Peso da PV: ${F(oc,0)} kg · diferença ${d>0?'+':''}${F(d)} kg`}
+function upd(){const t=totais();$('pbm').textContent=F(t.pb);$('pbt').textContent=F(t.tot);$('bSub').textContent=`${F(t.q,0)} vol. · ${F(t.m3)} m³ · P.B ${F(t.tot)} kg`;const oc=N($('pbOC').value),h=$('pbH');if(!oc){h.textContent='';h.className='hint';return}const d=t.pb-oc;h.className='hint '+(Math.abs(d)<.5?'o':'e');h.textContent=Math.abs(d)<.5?`Confere com o peso informado na OC/PV (${F(oc,0)} kg)`:`Peso informado na OC/PV: ${F(oc,0)} kg · diferença ${d>0?'+':''}${F(d)} kg`}
 $('itens').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const i=+e.target.closest('.item').dataset.i;itens[i][k]=e.target.value;e.target.classList.remove('auto');if(itens[i]._a)delete itens[i]._a[k];calcRow(i);upd();save()});
 $('itens').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;itens.splice(+d,1);renderItens();upd();save()});
 $('addIt').onclick=()=>{const last=itens[itens.length-1]||{};itens.push({exp:last.exp||''});renderItens();upd();save();const n=document.querySelectorAll('.item');n[n.length-1].scrollIntoView({behavior:'smooth',block:'center'})};
@@ -251,9 +262,117 @@ const sizeObs=new ResizeObserver(()=>sizeSig());sizeObs.observe(cv);
 /* diálogos */
 const dlg=$('dlg');
 function msg(t,b,acts){$('dT').textContent=t;$('dB').innerHTML=b;$('dA').innerHTML='';(acts||[['OK',null,'p']]).forEach(([l,fn,c])=>{const bt=document.createElement('button');bt.type='button';bt.className='btn '+(c||'');bt.textContent=l;bt.onclick=async()=>{dlg.close();if(fn)await fn()};$('dA').appendChild(bt)});if(!dlg.open)dlg.showModal()}
-$('novo').onclick=()=>msg('Novo certificado','<p>Apagar todos os campos, itens, assinatura e fotos?</p>',[['Apagar e começar de novo',()=>{try{localStorage.removeItem(KEY)}catch(e){}FIELDS.forEach(k=>$(k).value='');document.querySelectorAll('[name=apr]').forEach(r=>r.checked=false);itens=[{}];sigData=null;ocImg=null;fotos=[];dbDo('readwrite',st=>st.clear()).then(renderFotos);cx.clearRect(0,0,cv.width,cv.height);status('',false);document.querySelectorAll('.auto').forEach(x=>x.classList.remove('auto'));load();scrollTo({top:0,behavior:'smooth'})},'p'],['Cancelar',null,'']]);
+$('novo').onclick=()=>msg('Novo certificado','<p>Apagar todos os campos, itens, assinatura e fotos?</p>',[['Apagar e começar de novo',()=>{try{localStorage.removeItem(KEY)}catch(e){}FIELDS.forEach(k=>$(k).value='');document.querySelectorAll('[name=apr]').forEach(r=>r.checked=false);itens=[{}];sigData=null;ocImg=null;fotos=[];dbDo('readwrite',st=>st.clear()).then(renderFotos);cx.clearRect(0,0,cv.width,cv.height);status('',false);ocStatus('',false);$('ocPrev').style.display='none';document.querySelectorAll('.auto').forEach(x=>x.classList.remove('auto'));load();scrollTo({top:0,behavior:'smooth'})},'p'],['Cancelar',null,'']]);
 
 function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{res(im);URL.revokeObjectURL(u)};im.onerror=()=>{rej();URL.revokeObjectURL(u)};im.src=u})}
+
+/* ===== leitura da OC ===== */
+const loadJS=src=>new Promise((r,j)=>{const e=document.createElement('script');e.src=src;e.onload=r;e.onerror=j;document.head.appendChild(e)});
+const ocStatus=(h,on=true)=>{$('ocSt').innerHTML=h;$('ocSt').classList.toggle('on',on)};
+async function imgToJpeg(file,M){const im=await loadImg(file);const s=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c}
+function showPrev(){if(!ocImg)return;$('ocPrev').innerHTML=`<img alt="OC" src="${ocImg.data}">`;$('ocPrev').style.display='block'}
+async function pdfText(file){
+  if(!window.pdfjsLib){await loadJS('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const lines=[];
+  for(let p=1;p<=Math.min(doc.numPages,3);p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();const rows={};
+    for(const it of tc.items){if(!it.str.trim())continue;const y=Math.round(it.transform[5]/3)*3;(rows[y]=rows[y]||[]).push(it)}
+    Object.keys(rows).map(Number).sort((a,b)=>b-a).forEach(y=>lines.push(rows[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ')));
+    if(p===1){try{const vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;ocImg={data:c.toDataURL('image/jpeg',.8),w:c.width,h:c.height}}catch(e){}}}
+  return lines.join('\n');
+}
+const PROMPT=`A imagem é uma "Ordem de Carregamento de Carga" (OC) da Estrela Logística, impressa pelo TMS SIIMP, de uma carga de exportação que será consolidada (estufada) em container.
+REGRA IMPORTANTE: as MEDIDAS dos volumes e a REFERÊNCIA devem ser tiradas SOMENTE do campo OBS / OBSERVAÇÃO da ordem (texto livre escrito pelo operador). Ignore outras medidas ou referências fora do OBS.
+Responda SOMENTE com um objeto JSON com estas chaves (use "" quando não houver o dado; não invente):
+{"ordem":"número após Nº no topo (é o número da PV)","controle":"número abaixo de NÚMERO DE CONTROLE, no rodapé (é o número da PC)","proc":"texto logo após PROC. EXP.: (primeiro código, ex. TN1079051385-0709)","cliente":"nome em CLIENTE","remetente":"nome em REMETENTE (exportador)","cntr":"container: 4 letras + 7 dígitos, sem espaços (MARCA / SIGLA / Nº)","dim":"20' ou 40' ou 45'","tipo":"HC, DC, RF, OT, FR ou TK","navio":"NAVIO com a viagem","lacre":"LACRE sem espaços","reserva":"RESERVA / BOOKING","deposito":"nome em DEPÓSITO, se houver","invoice":"número da INVOICE, só se estiver escrito INVOICE (não use nota fiscal)","tara":"TARA do container em kg","carga":"peso CARGA ou BRUTO da mercadoria em kg","quant":"QUANT. de volumes","natureza":"NATUREZA DA CARGA","obs":"texto completo do campo OBS, como escrito",
+"referencia":"referência(s) escritas no OBS (ex. REF, PO, PL, pedido), separadas por ' / '",
+"ref_campo":"texto do campo REF. Nº da ordem (fora do OBS)",
+"itens":[{"peca":"descrição ou referência do volume/peça conforme o OBS","qtd":"quantidade de volumes com essa medida","c":"comprimento em METROS","l":"largura em METROS","a":"altura em METROS","pb_unit":"peso bruto por volume em kg, se o OBS informar","pb_total":"peso bruto total dessa linha em kg, se o OBS informar","pl_unit":"peso líquido por volume em kg, se informado"}]}
+Observações: o campo PORTO da ordem é o porto de EMBARQUE, não o de descarga — não use. LACRE só com zeros (ex. 0000) ou container "-" significa vazio.
+Para "itens": crie um item para cada linha de medida do OBS (ex. "2 CX 1,20 X 0,80 X 1,00"). Se as medidas estiverem em cm ou mm, converta para metros. Números com ponto decimal.`;
+async function lerFoto(file){
+  let sm=null;try{if(window.claude&&window.claude.use)sm=await window.claude.use('sample')}catch(e){}
+  const c=await imgToJpeg(file,2000);ocImg={data:c.toDataURL('image/jpeg',.75),w:c.width,h:c.height};showPrev();
+  if(sm){let lim=null;try{lim=await sm.limits()}catch(e){}
+    if(lim&&lim.images){ocStatus('Lendo a OC com IA… (10 a 40 s)');
+      try{const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const o=await sm.json(PROMPT,{images:[blob]});if(o&&typeof o==='object')return{o,via:'IA'}}
+      catch(e){if(e&&e.code==='rate_limited')throw{msg:'Limite de uso atingido. Tente de novo em alguns minutos.'}}}}
+  if(ONLINE_WORKER){ocStatus('Lendo a OC com IA… (10 a 40 s)');
+    try{const res=await fetch(EMAIL_ENDPOINT.replace(/\/?$/,'/ocr'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'estufagem',image:c.toDataURL('image/jpeg',.85).split(',')[1]})});
+      const out=await res.json().catch(()=>({}));if(res.ok&&out.ok&&out.result&&typeof out.result==='object')return{o:out.result,via:'IA'}}catch(e){}}
+  ocStatus('Lendo o texto da foto… <span id="ocrP">0%</span> (a primeira vez demora mais)');
+  try{if(!window.Tesseract)await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js')}catch(e){throw{msg:'Sem internet para carregar o leitor de texto.'}}
+  const w=await Tesseract.createWorker('por',1,{logger:m=>{if(m.status==='recognizing text'){const el=$('ocrP');if(el)el.textContent=Math.round(m.progress*100)+'%'}}});
+  const g=document.createElement('canvas');g.width=c.width;g.height=c.height;const gx=g.getContext('2d');gx.filter='grayscale(1) contrast(1.4)';gx.drawImage(c,0,0);
+  const{data}=await w.recognize(g);await w.terminate();return{o:parseOC(data.text),via:'OCR'};
+}
+/* leitura por texto (PDF / OCR sem IA) */
+function parseOC(raw){
+  const T=String(raw||'').replace(/\r/g,'').replace(/[ \t]+/g,' ');const U=T.toUpperCase();const o={};
+  const grab=(re,src)=>{const m=(src||U).match(re);return m?m[1].trim():''};
+  const kg=s=>{const t=(s||'').replace(/[^\d,.]/g,'');if(!t)return'';return String(N(/,\d{1,2}$/.test(t)||!/\.\d{3}$/.test(t)?t:t.replace(/\./g,'')))};
+  o.ordem=grab(/N[°ºO0]\s*[:.]?\s*(\d{4,7})\b/);o.controle=grab(/N[ÚU]MERO DE CONTROLE[\s\S]{0,300}?\b(\d{4,7})\b/);o.proc=grab(/PROC\.?\s*EXP\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9\-\/.]{3,})/);
+  o.cliente=grab(/CLIENTE\s*[:.]?\s*([^\n|]+?)\s*(?:\||CNPJ|\n|$)/);o.remetente=grab(/REMETENTE\s*[:.]?\s*([^\n|]+?)\s*(?:\||CNPJ|\n|$)/);
+  o.navio=grab(/NAVIO[^\S\n]*[:.;]?[^\S\n]*([^\n]+?)[^\S\n]*(?:[(\[|]|PLACAS?|\n|$)/);
+  o.lacre=grab(/LACRE[^\S\n]*[:.;]?[^\S\n]*([A-Z0-9]{5,20})\b/);o.reserva=grab(/(?:RESERVA|BOOKING)\s*[:.]?\s*([A-Z0-9]{5,})/);
+  o.invoice=grab(/INVOICE\s*[:.]?\s*([A-Z0-9\-\/]{3,30})/);o.deposito=grab(/DEP[ÓO]SITO\s*[:.]\s*([^\n|]+?)\s*(?:\||\n|$)/);o.ref_campo=grab(/REF\.?\s*N[°ºO0]?\s*[:.]\s*([^\n]+?)\s*(?:NAVIO|\n|$)/);
+  o.tara=kg(grab(/TARA\s*[:.]?\s*([\d.,]+)/));o.carga=kg(grab(/\bCARGA\s*[:.]\s*([\d.,]+)/))||kg(grab(/BRUTO\s*[:.]?\s*([\d.,]+)/));
+  const ti=U.indexOf('TIPO DO CONTAINER');const tp=ti<0?'':U.slice(ti+17,ti+140);
+  const d=tp.match(/\b(20|40|45)\s*['’`´]/);if(d)o.dim=d[1]+"'";const t=tp.match(/\b(HC|DC|RF|OT|FR|TK|DV|HQ)\b/);if(t)o.tipo={DV:'DC',HQ:'HC'}[t[1]]||t[1];
+  const cands=[...U.matchAll(/\b([A-Z]{3}[UJZ])\s?(\d{6})\s?-?\s?(\d)\b/g)].map(m=>m[1]+m[2]+m[3]);o.cntr=cands.find(isoOk)||cands[0]||'';
+  /* OBS: medidas e referência */
+  const oi=U.search(/\bOBS(?:ERVA[ÇC][ÃA]O|ERVA[ÇC][OÕ]ES|\.)?\s*[:.]/);
+  const obs=oi<0?'':T.slice(oi).replace(/^\s*OBS[^:.]*[:.]\s*/i,'').split(/\n\s*\n|ASSINATURA|MOTORISTA\s*[:.]/i)[0].trim();
+  o.obs=obs;const OU=obs.toUpperCase();
+  o.referencia=[...OU.matchAll(/\b(?:REF(?:ER[ÊE]NCIA)?|P\.?O|PEDIDO)\b\.?\s*(?:N[°º]\s*)?[:.\-]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,})/g)].map(m=>m[1]).join(' / ');
+  const nr='(\\d+(?:[.,]\\d+)?)';const re=new RegExp(`(?:(\\d+)\\s*(?:X\\s+)?([A-ZÇ.]{0,12})\\s*(?:DE|C\\/|COM|-|:)?\\s*)?${nr}\\s*(CM|MM|M)?\\s*[X×*]\\s*${nr}\\s*(CM|MM|M)?\\s*[X×*]\\s*${nr}\\s*(CM|MM|M)?`,'g');
+  o.itens=[...OU.matchAll(re)].map(m=>{let v=[m[3],m[5],m[7]].map(N);const u=m[8]||m[6]||m[4]||'';const f=u==='MM'?1000:u==='CM'?100:Math.max(...v)>20?100:1;v=v.map(x=>+(x/f).toFixed(3));
+    const tail=OU.slice(m.index+m[0].length,m.index+m[0].length+40);const pw=tail.match(/^[^\n]*?(\d+(?:[.,]\d+)?)\s*KG/);
+    return{peca:(m[2]||'').replace(/\.$/,''),qtd:m[1]||'',c:v[0],l:v[1],a:v[2],pb_total:pw?pw[1]:''}});
+  for(const k in o)if(!o[k]||(Array.isArray(o[k])&&!o[k].length))delete o[k];return o;
+}
+function aplicar(o,via){
+  const S=v=>String(v??'').trim();const feitos=[];
+  const set=(id,v,lab)=>{v=S(v);if(!v)return;const el=$(id);
+    if(el.tagName==='SELECT'){const op=[...el.options].find(x=>x.value&&x.value.toUpperCase()===v.toUpperCase());if(!op)return;el.value=op.value}
+    else el.value=el.classList.contains('up')?v.toUpperCase():v;el.classList.add('auto');feitos.push([lab,el.value])};
+  let dim=S(o.dim).replace(/\D/g,'');
+  const cn=S(o.cntr).toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^[A-Z]{4}\d{7}$/.test(cn))set('cntr',cn,'Contêiner');const lc=S(o.lacre).toUpperCase().replace(/\s/g,'');if(lc&&!/^0+$/.test(lc))set('lacre',lc,'Lacre');
+  set('comp',dim?dim+"'":'','Comp.');set('tipo',o.tipo,'Tipo');set('navio',o.navio,'Navio / viagem');
+  set('ref',S(o.referencia)||S(o.ref_campo),S(o.referencia)?'Referência (OBS)':'Referência (REF. Nº)');set('booking',o.reserva,'Reserva / booking');set('invoice',o.invoice,'Invoice');
+  set('local',o.deposito,'Local');set('os',o.controle,'Nossa OS (PC)');if(S(o.ordem)){$('pv').value=S(o.ordem).replace(/\D/g,'');$('pvNum').value=$('pv').value}
+  const tara=N(o.tara);if(tara)set('tara',F(tara,0),'Tara');
+  const exp=S(o.remetente||o.cliente).toUpperCase();
+  const carga=N(o.carga);if(carga){$('pbOC').value=String(carga);feitos.push(['Peso da carga na OC',F(carga)+' kg'])}
+  let lst=Array.isArray(o.itens)?o.itens.filter(x=>x&&(N(x.c)||N(x.l)||N(x.a)||N(x.qtd))):[];
+  if(!lst.length&&(o.quant||o.natureza))lst=[{peca:o.natureza,qtd:o.quant}];
+  if(lst.length){
+    const novos=lst.map(x=>{const q=N(x.qtd)||'';const pbu=N(x.pb_unit)||(N(x.pb_total)&&q?N(x.pb_total)/q:0);const it={exp,peca:S(x.peca||o.natureza).toUpperCase(),qtd:q?String(q):'',c:N(x.c)?F(N(x.c)):'',l:N(x.l)?F(N(x.l)):'',a:N(x.a)?F(N(x.a)):'',pbu:pbu?F(pbu):'',plu:N(x.pl_unit)?F(N(x.pl_unit)):''};it._a={};for(const k in it)if(k!=='_a'&&it[k])it._a[k]=1;return it});
+    /* peso da carga da OC quando o OBS não traz peso */
+    if(carga&&!novos.some(i=>i.pbu)&&novos.length===1&&N(novos[0].qtd)){novos[0].pbu=F(carga/N(novos[0].qtd));novos[0]._a.pbu=1}
+    const vazio=itens.every(it=>!['peca','qtd','c','l','a','pbu','plu'].some(k=>S(it[k])));
+    itens=vazio?novos:itens.concat(novos);renderItens();
+    feitos.push(['Itens com medidas do OBS',novos.length+' linha(s)']);
+  }
+  if(S(o.obs)&&!$('obs').value.includes(S(o.obs)))feitos.push(['OBS da OC lido',S(o.obs).slice(0,60)+(S(o.obs).length>60?'…':'')]);
+  chkCntr();upd();save();
+  ocStatus(feitos.length?`<span style="color:var(--ok)">${feitos.length} campos preenchidos${via==='OCR'?' pela leitura do texto':via==='PDF'?' pelo PDF':' pela IA'} — confira os campos em azul.</span>
+    <ul class="olist">${feitos.map(([a,b])=>`<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join('')}</ul>
+    ${carga&&itens.length>1&&!itens.some(i=>N(i.pbu))?`<p style="margin:8px 0 0;font-size:14px">A OC traz só o peso total. Informe o peso de cada item ou <button type="button" class="btn s" id="ratear">ratear ${F(carga,0)} kg pelo m³</button></p>`:''}
+    ${lst.length?'':'<p style="margin:8px 0 0;font-size:14px;color:var(--red)">Não encontrei medidas no OBS da OC. Preencha C × L × A nos itens.</p>'}
+    ${via==='OCR'?'<p style="margin:8px 0 0;font-size:14px;color:var(--mute)">Leitura por foto pode trocar letras e números (ex.: I e 1, vírgula e ponto). Confira container, lacre e medidas.</p>':''}`
+    :'<span style="color:var(--red)">Não consegui ler dados nesta imagem. Tire outra foto, de frente, com boa luz e a folha inteira no quadro.</span>');
+}
+$('ocSt').addEventListener('click',e=>{if(e.target.id!=='ratear')return;const oc=N($('pbOC').value);const vol=itens.map(it=>calcIt(it).tm3);const tv=vol.reduce((a,b)=>a+b,0);if(!oc||!tv)return;
+  itens.forEach((it,i)=>{const q=N(it.qtd);if(q&&vol[i]){it.pbu=F(oc*vol[i]/tv/q);(it._a=it._a||{}).pbu=1}});renderItens();upd();save();e.target.closest('p').innerHTML='<span style="color:var(--ok)">Peso rateado pelo m³ de cada item — é uma estimativa, ajuste com o peso real se tiver.</span>'});
+['ocCam','ocGal'].forEach(id=>$(id).addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+  document.querySelectorAll('.auto').forEach(x=>x.classList.remove('auto'));itens.forEach(it=>delete it._a);
+  try{if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){ocStatus('Lendo o PDF…');const t=await pdfText(file);showPrev();aplicar(parseOC(t),'PDF')}
+    else{const r=await lerFoto(file);aplicar(r.o,r.via)}
+    }
+  catch(err){ocStatus(`<span style="color:var(--red)">${esc(err&&err.msg||'Não foi possível ler a OC. Tente novamente ou preencha à mão.')}</span>`)}
+}));
+
 
 /* ===== PDF no layout do FR-SGQ-045 ===== */
 const LOGO=document.querySelector('.logo img').src;
