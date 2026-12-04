@@ -417,14 +417,19 @@ function buildPDF(){
   const n=pdf.getNumberOfPages();for(let p=1;p<=n;p++){pdf.setPage(p);pdf.setFont('helvetica','normal');pdf.setFontSize(7);pdf.setTextColor(120);pdf.text(`FR-SGQ-045 Rev. 02 · Página ${p} de ${n}`,L+W,292,{align:'right'})}
   return pdf;
 }
+async function baixar(blob,nome){let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:nome,data:blob});return}catch(e){}}
+  const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 async function entregar(blob,nome){
   const file=new File([blob],nome,{type:'application/pdf'});const acts=[];
-  if(navigator.canShare&&navigator.canShare({files:[file]}))acts.push(['Enviar pelo WhatsApp / compartilhar',async()=>{try{await navigator.share({files:[file],title:nome,text:`Certificado de Consolidação — CNTR ${$('cntr').value.toUpperCase()}`})}catch(e){}},'p']);
-  acts.push(['Baixar PDF',async()=>{let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){}
-    if(dl){try{await dl.save({filename:nome,data:blob});return}catch(e){}}
-    const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)},acts.length?'':'p']);
+  const podeComp=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}));
+  /* só o arquivo: com título/texto juntos o WhatsApp no Android costuma mandar só o texto */
+  if(podeComp)acts.push(['Enviar pelo WhatsApp / compartilhar',async()=>{try{await navigator.share({files:[file]})}
+    catch(e){if(e&&e.name==='AbortError')return;msg('Não foi possível compartilhar',`<p>O aparelho recusou o compartilhamento (${esc(e&&e.name||'erro')}). Baixe o PDF e envie o arquivo pelo WhatsApp.</p>`,[['Baixar PDF',()=>baixar(blob,nome),'p'],['Fechar',null,'']])}},'p']);
+  acts.push(['Baixar PDF',()=>baixar(blob,nome),podeComp?'':'p']);
   acts.push(['Enviar por e-mail (estufagem)',()=>enviarEmail(blob,nome),'']);
-  acts.push(['Fechar',null,'']);msg('PDF pronto',`<p><strong>${esc(nome)}</strong><br>${(blob.size/1048576).toFixed(1)} MB</p><p id="mailSt" style="font-size:14px;color:var(--mute)">Enviando cópia por e-mail…</p>`,acts);
+  acts.push(['Fechar',null,'']);
+  msg('PDF pronto',`<p><strong>${esc(nome)}</strong><br>${(blob.size/1048576).toFixed(1)} MB</p>${podeComp?'':'<p style="font-size:14px;color:var(--mute)">Este navegador não compartilha arquivos direto para o WhatsApp. No celular (Chrome ou Safari, endereço wellestrela.github.io) aparece o botão de WhatsApp; aqui, baixe o PDF.</p>'}<p id="mailSt" style="font-size:14px;color:var(--mute)">Enviando cópia por e-mail…</p>`,acts);
   enviarEmail(blob,nome);
 }
 let mailed=null,mailing=null;
