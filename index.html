@@ -297,7 +297,7 @@ async function lerFoto(file){
       try{const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const o=await sm.json(PROMPT,{images:[blob]});if(o&&typeof o==='object')return{o,via:'IA'}}
       catch(e){if(e&&e.code==='rate_limited')throw{msg:'Limite de uso atingido. Tente de novo em alguns minutos.'}}}}
   if(ONLINE_WORKER){ocStatus('Lendo a OC com IA… (10 a 40 s)');
-    try{const res=await fetch(EMAIL_ENDPOINT.replace(/\/?$/,'/ocr'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'estufagem',image:c.toDataURL('image/jpeg',.85).split(',')[1]})});
+    try{const res=await fetch(EMAIL_ENDPOINT.replace(/\/?$/,'/ocr'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'estufagem',image:(await imgToJpeg(file,1600)).toDataURL('image/jpeg',.85).split(',')[1]})});
       const out=await res.json().catch(()=>({}));if(res.ok&&out.ok&&out.result&&typeof out.result==='object')return{o:out.result,via:'IA'}}catch(e){}}
   ocStatus('Lendo o texto da foto… <span id="ocrP">0%</span> (a primeira vez demora mais)');
   try{if(!window.Tesseract)await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js')}catch(e){throw{msg:'Sem internet para carregar o leitor de texto.'}}
