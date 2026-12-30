@@ -108,7 +108,7 @@ h1{font:700 clamp(24px,5vw,34px)/1.05 "Barlow Condensed",sans-serif;margin:0;fle
     <div><label for="ajQ">Qtde. de ajudantes</label><select id="ajQ"><option value=""></option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
   </div>
   <label style="margin-top:12px">Material de peação utilizado</label>
-  <div class="seg"><label><input type="checkbox" id="mCaibro"> Caibro</label><label><input type="checkbox" id="mMadeirite"> Madeirite</label><label><input type="checkbox" id="mOutros"> Outros</label></div>
+  <div class="seg"><label><input type="checkbox" id="mCaibro"> Caibro</label><label><input type="checkbox" id="mPrego"> Prego</label><label><input type="checkbox" id="mMadeirite"> Madeirite</label><label><input type="checkbox" id="mFita"> Fita</label><label><input type="checkbox" id="mOutros"> Outros</label></div>
   <div id="outrosBox" style="margin-top:10px" hidden><label for="outrosMat">Qual outro material?</label><input id="outrosMat" class="up" autocomplete="off"></div>
 </section>
 
@@ -171,7 +171,7 @@ const KEY='consolid-fr045';
 const EMAIL_ENDPOINT='https://checklist-email.welington-f1a.workers.dev/';
 const ONLINE_WORKER=location.hostname==='wellestrela.github.io';
 const FIELDS=['cntr','lacre','comp','tipo','booking','dt','peso','tara','opQ','ajQ','outrosMat','obs','resp'];
-const MATS=[['mCaibro','Caibro'],['mMadeirite','Madeirite'],['mOutros','Outros']];
+const MATS=[['mCaibro','Caibro'],['mPrego','Prego'],['mMadeirite','Madeirite'],['mFita','Fita'],['mOutros','Outros']];
 const verOutros=()=>{$('outrosBox').hidden=!$('mOutros').checked};
 const peacao=()=>MATS.filter(([id])=>$(id).checked).map(([id,n])=>id==='mOutros'&&$('outrosMat').value.trim()?$('outrosMat').value.trim().toUpperCase():n).join(', ');
 const LOCAL='PÁTIO 1 - REDEX';
