@@ -56,7 +56,12 @@ h1{font:700 clamp(24px,5vw,34px)/1.05 "Barlow Condensed",sans-serif;margin:0;fle
 
 <main id="f">
 <section>
-  <h2>Contêiner</h2>
+  <h2>Contêiner <small>leitura automática pela foto</small></h2>
+  <div class="addf">
+    <label class="btn p" for="rdPorta">Foto da porta</label><input id="rdPorta" type="file" accept="image/*" capture="environment">
+    <label class="btn p" for="rdLacre">Foto do lacre</label><input id="rdLacre" type="file" accept="image/*" capture="environment">
+  </div>
+  <p id="rdSt" class="hint" role="status" style="margin:8px 0 12px">A porta preenche contêiner, tamanho, tipo e tara; a outra foto preenche o lacre. As duas entram nas fotos da consolidação. Confira os campos em azul.</p>
   <div class="g">
     <div class="full"><label for="cntr">Contêiner <span class="r">*</span></label><input id="cntr" class="up" maxlength="11" autocomplete="off" placeholder="ABCD1234567"><div class="hint" id="cntrH"></div></div>
     <div class="full"><label for="lacre">Lacre / Seal <span class="r">*</span></label><input id="lacre" class="up" autocomplete="off"></div>
@@ -173,7 +178,7 @@ function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){
   /* a data é a da abertura do checklist; um rascunho já preenchido mantém a sua */
   const emUso=o&&o.v===3&&(o.sig||o.apr||FIELDS.some(k=>k!=='dt'&&o[k]));$('dt').value=emUso&&o.dt?o.dt:agora();
   chkCntr();upd();sizeSig();save()}
-$('f').addEventListener('input',e=>{if(e.target.id==='cntr')chkCntr();if(e.target.id==='peso'||e.target.id==='tara')upd();save()});
+$('f').addEventListener('input',e=>{if(e.target.id!=='dt'&&e.target.id!=='local')e.target.classList.remove('auto');if(e.target.id==='cntr')chkCntr();if(e.target.id==='peso'||e.target.id==='tara')upd();save()});
 $('f').addEventListener('change',e=>{if(e.target.name==='apr'||e.target.tagName==='SELECT')save()});
 
 /* assinatura */
@@ -190,9 +195,40 @@ const sizeObs=new ResizeObserver(()=>sizeSig());sizeObs.observe(cv);
 /* diálogos */
 const dlg=$('dlg');
 function msg(t,b,acts){$('dT').textContent=t;$('dB').innerHTML=b;$('dA').innerHTML='';(acts||[['OK',null,'p']]).forEach(([l,fn,c])=>{const bt=document.createElement('button');bt.type='button';bt.className='btn '+(c||'');bt.textContent=l;bt.onclick=async()=>{dlg.close();if(fn)await fn()};$('dA').appendChild(bt)});if(!dlg.open)dlg.showModal()}
-$('novo').onclick=()=>msg('Novo certificado','<p>Apagar todos os campos, assinatura e fotos?</p>',[['Apagar e começar de novo',()=>{try{localStorage.removeItem(KEY)}catch(e){}FIELDS.forEach(k=>$(k).value='');document.querySelectorAll('[name=apr]').forEach(r=>r.checked=false);sigData=null;fotos=[];dbDo('readwrite',st=>st.clear()).then(renderFotos);cx.clearRect(0,0,cv.width,cv.height);load();scrollTo({top:0,behavior:'smooth'})},'p'],['Cancelar',null,'']]);
+$('novo').onclick=()=>msg('Novo certificado','<p>Apagar todos os campos, assinatura e fotos?</p>',[['Apagar e começar de novo',()=>{try{localStorage.removeItem(KEY)}catch(e){}FIELDS.forEach(k=>$(k).value='');document.querySelectorAll('[name=apr]').forEach(r=>r.checked=false);sigData=null;fotos=[];dbDo('readwrite',st=>st.clear()).then(renderFotos);cx.clearRect(0,0,cv.width,cv.height);rdSt(rdIni);['cntr','lacre','comp','tipo','tara'].forEach(k=>$(k).classList.remove('auto'));load();scrollTo({top:0,behavior:'smooth'})},'p'],['Cancelar',null,'']]);
 
 function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{res(im);URL.revokeObjectURL(u)};im.onerror=()=>{rej();URL.revokeObjectURL(u)};im.src=u})}
+
+/* ===== leitura por foto (IA) ===== */
+const rdIni=$('rdSt').textContent;
+const rdSt=(t,c='')=>{$('rdSt').textContent=t;$('rdSt').className='hint '+c};
+function tamTipo(code){const c=String(code||'').toUpperCase();if(!/^[24L][0-9A-Z][A-Z][0-9A-Z]$/.test(c))return{};
+  return{comp:{'2':"20'",'4':"40'",L:"45'"}[c[0]],tipo:{G:c[1]==='5'?'HC':'DC',R:'RF',U:'OT',P:'FR',T:'TK'}[c[2]]||''}}
+async function lerIA(kind,file){
+  const im=await loadImg(file);const s=Math.min(1,1024/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),45000);
+  try{const res=await fetch(EMAIL_ENDPOINT.replace(/\/?$/,'/ocr'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,image:c.toDataURL('image/jpeg',.85).split(',')[1]}),signal:ctrl.signal});
+    const out=await res.json().catch(()=>({}));if(!res.ok||!out.ok)throw Error(out.error||('HTTP '+res.status));return out.result||{}}
+  finally{clearTimeout(t)}
+}
+let lendo=0;
+['rdPorta','rdLacre'].forEach(id=>$(id).addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;const porta=id==='rdPorta';
+  await addFiles([file]);
+  if(!ONLINE_WORKER){rdSt('A leitura automática funciona no link publicado. Preencha os campos à mão.','e');return}
+  lendo++;rdSt(porta?'Lendo a porta do contêiner…':'Lendo o lacre…');
+  try{const r=await lerIA(porta?'porta':'lacre',file);const lidos=[];
+    const put=(k,v,lab)=>{if(!v)return;const el=$(k);el.value=v;if(el.value!==v)return;el.classList.add('auto');lidos.push(lab)};
+    if(porta){const cn=String(r.container||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^[A-Z]{4}\d{7}$/.test(cn))put('cntr',cn,'contêiner');
+      const tt=tamTipo(r.iso);put('comp',tt.comp,'tamanho');put('tipo',tt.tipo,'tipo');
+      const tara=parseInt(String(r.tara??'').replace(/\D/g,''),10);if(tara>=1200&&tara<=8000)put('tara',F(tara),'tara')}
+    else{const l=String(r.lacre||'').toUpperCase().replace(/\s/g,'');if(l.length>=4)put('lacre',l,'lacre')}
+    chkCntr();upd();save();
+    if(lidos.length)rdSt('Lido da foto: '+lidos.join(', ')+'. Confira os valores.','o');
+    else rdSt('Não consegui ler. Tire outra foto, mais de frente, ou preencha à mão.','e')}
+  catch(err){rdSt('Leitura automática indisponível agora. Preencha à mão.','e')}
+  finally{lendo--}
+}));
 
 /* ===== PDF no layout do FR-SGQ-045 ===== */
 const LOGO=document.querySelector('.logo img').src;
@@ -255,6 +291,7 @@ async function enviarEmail(blob,nome){
   finally{if(mailing===blob)mailing=null}
 }
 $('gerar').onclick=()=>{
+  if(lendo){msg('Aguarde','<p>A foto ainda está sendo lida.</p>');return}
   const falta=[];let first=null;const need=(id,l)=>{if(!$(id).value.trim()){falta.push(l);first=first||$(id)}};
   need('cntr','Contêiner');need('lacre','Lacre');need('peso','Peso total da carga');need('tara','Tara');
   if(fotos.length<MIN_F){falta.push(`Fotos: ${fotos.length} de ${MIN_F} obrigatórias`);first=first||$('secFotos')}
