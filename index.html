@@ -101,6 +101,17 @@ h1{font:700 clamp(24px,5vw,34px)/1.05 "Barlow Condensed",sans-serif;margin:0;fle
 .ft button{position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:20px;line-height:1;cursor:pointer}
 .slot{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px;border:2px dashed var(--line);border-radius:8px;aspect-ratio:4/3;text-align:center;padding:6px}
 </style>
+<section>
+  <h2>Mão de obra e peação <small>toque para selecionar</small></h2>
+  <div class="g">
+    <div><label for="opQ">Qtde. de operadores</label><select id="opQ"><option value=""></option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+    <div><label for="ajQ">Qtde. de ajudantes</label><select id="ajQ"><option value=""></option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
+  </div>
+  <label style="margin-top:12px">Material de peação utilizado</label>
+  <div class="seg"><label><input type="checkbox" id="mCaibro"> Caibro</label><label><input type="checkbox" id="mMadeirite"> Madeirite</label><label><input type="checkbox" id="mOutros"> Outros</label></div>
+  <div id="outrosBox" style="margin-top:10px" hidden><label for="outrosMat">Qual outro material?</label><input id="outrosMat" class="up" autocomplete="off"></div>
+</section>
+
 <section id="secFotos">
   <h2>Fotos da consolidação <small id="fCount">0 de 5 obrigatórias</small></h2>
   <div class="meter" id="meter"><i style="width:0"></i></div>
@@ -159,7 +170,10 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const KEY='consolid-fr045';
 const EMAIL_ENDPOINT='https://checklist-email.welington-f1a.workers.dev/';
 const ONLINE_WORKER=location.hostname==='wellestrela.github.io';
-const FIELDS=['cntr','lacre','comp','tipo','booking','dt','peso','tara','obs','resp'];
+const FIELDS=['cntr','lacre','comp','tipo','booking','dt','peso','tara','opQ','ajQ','outrosMat','obs','resp'];
+const MATS=[['mCaibro','Caibro'],['mMadeirite','Madeirite'],['mOutros','Outros']];
+const verOutros=()=>{$('outrosBox').hidden=!$('mOutros').checked};
+const peacao=()=>MATS.filter(([id])=>$(id).checked).map(([id,n])=>id==='mOutros'&&$('outrosMat').value.trim()?$('outrosMat').value.trim().toUpperCase():n).join(', ');
 const LOCAL='PÁTIO 1 - REDEX';
 let sigData=null,fotos=[];const MIN_F=5,MAX_F=30;
 
@@ -173,14 +187,14 @@ function upd(){const t=totais();$('pbt').textContent=F(t.tot);$('bSub').textCont
 function isoOk(c){if(!/^[A-Z]{4}\d{7}$/.test(c))return false;const v={};let n=10;for(const ch of'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){if(n%11===0)n++;v[ch]=n++}let s=0;for(let i=0;i<10;i++)s+=(i<4?v[c[i]]:+c[i])*2**i;return(s%11)%10===+c[10]}
 function chkCntr(){const c=$('cntr').value.toUpperCase().replace(/[^A-Z0-9]/g,'');const h=$('cntrH');if(c.length<11){h.textContent='';h.className='hint';$('cntr').classList.remove('bad');return}const ok=isoOk(c);h.textContent=ok?'Dígito verificador confere':'Dígito verificador não confere — confira o número';h.className='hint '+(ok?'o':'e');$('cntr').classList.toggle('bad',!ok)}
 
-function save(){try{const o={v:3,sig:sigData,apr:(document.querySelector('[name=apr]:checked')||{}).value||''};FIELDS.forEach(k=>o[k]=$(k).value);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+function save(){try{const o={v:3,mats:MATS.filter(([id])=>$(id).checked).map(([id])=>id),sig:sigData,apr:(document.querySelector('[name=apr]:checked')||{}).value||''};FIELDS.forEach(k=>o[k]=$(k).value);localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
 function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(o){FIELDS.forEach(k=>{if(o[k]!=null&&k!=='dt')$(k).value=o[k]});sigData=o.sig||null;if(o.apr)(o.apr==='SIM'?$('aprS'):$('aprN')).checked=true}
+  if(o){FIELDS.forEach(k=>{if(o[k]!=null&&k!=='dt')$(k).value=o[k]});sigData=o.sig||null;(o.mats||[]).forEach(id=>{if($(id))$(id).checked=true});if(o.apr)(o.apr==='SIM'?$('aprS'):$('aprN')).checked=true}
   /* a data é a da abertura do checklist; um rascunho já preenchido mantém a sua */
-  const emUso=o&&o.v===3&&(o.sig||o.apr||FIELDS.some(k=>k!=='dt'&&o[k]));$('dt').value=emUso&&o.dt?o.dt:agora();
-  chkCntr();upd();sizeSig();save()}
+  const emUso=o&&o.v===3&&(o.sig||o.apr||(o.mats||[]).length||FIELDS.some(k=>k!=='dt'&&o[k]));$('dt').value=emUso&&o.dt?o.dt:agora();
+  verOutros();chkCntr();upd();sizeSig();save()}
 $('f').addEventListener('input',e=>{if(e.target.id!=='dt'&&e.target.id!=='local')e.target.classList.remove('auto');if(e.target.id==='cntr')chkCntr();if(e.target.id==='peso'||e.target.id==='tara')upd();save()});
-$('f').addEventListener('change',e=>{if(e.target.name==='apr'||e.target.tagName==='SELECT')save()});
+$('f').addEventListener('change',e=>{if(e.target.name==='apr'||e.target.type==='checkbox'||e.target.tagName==='SELECT'){verOutros();save()}});
 
 /* assinatura */
 const cv=$('sig'),cx=cv.getContext('2d');let drawing=false,dirty=false;
@@ -196,7 +210,7 @@ const sizeObs=new ResizeObserver(()=>sizeSig());sizeObs.observe(cv);
 /* diálogos */
 const dlg=$('dlg');
 function msg(t,b,acts){$('dT').textContent=t;$('dB').innerHTML=b;$('dA').innerHTML='';(acts||[['OK',null,'p']]).forEach(([l,fn,c])=>{const bt=document.createElement('button');bt.type='button';bt.className='btn '+(c||'');bt.textContent=l;bt.onclick=async()=>{dlg.close();if(fn)await fn()};$('dA').appendChild(bt)});if(!dlg.open)dlg.showModal()}
-$('novo').onclick=()=>msg('Novo certificado','<p>Apagar todos os campos, assinatura e fotos?</p>',[['Apagar e começar de novo',()=>{try{localStorage.removeItem(KEY)}catch(e){}FIELDS.forEach(k=>$(k).value='');document.querySelectorAll('[name=apr]').forEach(r=>r.checked=false);sigData=null;fotos=[];dbDo('readwrite',st=>st.clear()).then(renderFotos);cx.clearRect(0,0,cv.width,cv.height);rdSt(rdIni);['cntr','lacre','comp','tipo','tara'].forEach(k=>$(k).classList.remove('auto'));load();scrollTo({top:0,behavior:'smooth'})},'p'],['Cancelar',null,'']]);
+$('novo').onclick=()=>msg('Novo certificado','<p>Apagar todos os campos, assinatura e fotos?</p>',[['Apagar e começar de novo',()=>{try{localStorage.removeItem(KEY)}catch(e){}FIELDS.forEach(k=>$(k).value='');MATS.forEach(([id])=>$(id).checked=false);document.querySelectorAll('[name=apr]').forEach(r=>r.checked=false);sigData=null;fotos=[];dbDo('readwrite',st=>st.clear()).then(renderFotos);cx.clearRect(0,0,cv.width,cv.height);rdSt(rdIni);['cntr','lacre','comp','tipo','tara'].forEach(k=>$(k).classList.remove('auto'));load();scrollTo({top:0,behavior:'smooth'})},'p'],['Cancelar',null,'']]);
 
 function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{res(im);URL.revokeObjectURL(u)};im.onerror=()=>{rej();URL.revokeObjectURL(u)};im.src=u})}
 
@@ -247,6 +261,7 @@ function buildPDF(){
   box(L,y,70,h,'CONTÊINER',v('cntr').toUpperCase(),{vs:11});box(L+70,y,64,h,'LACRE / SEAL',v('lacre').toUpperCase(),{vs:11});box(L+134,y,30,h,'TAMANHO',v('comp'),{al:'c'});box(L+164,y,30,h,'TIPO',v('tipo'),{al:'c'});y+=h;
   box(L,y,70,h,'RESERVA / BOOKING',v('booking').toUpperCase());box(L+70,y,64,h,'DATA CONSOLIDAÇÃO',br(v('dt')));box(L+134,y,60,h,'LOCAL',LOCAL);y+=h+3;
   const w3=W/3;[['PESO TOTAL DA CARGA',t.peso],['TARA / TARE',t.tara],['PESO BRUTO / G. WEIGHT',t.tot]].forEach(([a,b],i)=>box(L+i*w3,y,w3,13,a,b?F(b)+' kg':'',{al:'r',vs:13,ls:7}));y+=16;
+  box(L,y,35,h,'OPERADORES',v('opQ'),{al:'c'});box(L+35,y,35,h,'AJUDANTES',v('ajQ'),{al:'c'});box(L+70,y,124,h,'MATERIAL DE PEAÇÃO UTILIZADO',peacao());y+=h+3;
   const oh=34;pdf.rect(L,y,W,oh);pdf.setFont('helvetica','bold');pdf.setFontSize(6.5);pdf.text('OBSERVAÇÃO  /  REMARKS',L+1,y+3);pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text(pdf.splitTextToSize(v('obs'),W-4).slice(0,7),L+1.5,y+8);
   y+=oh+3;
   /* aprovação */
